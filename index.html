@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ПРАГМАТА — B2B Автозапчасти</title>
+  <style>
+    :root { --bg:#f4f6f8; --card:#fff; --dark:#111827; --primary:#2563eb; --text:#1f2937; --muted:#6b7280; --border:#d1d5db; --ok:#059669; --err:#dc2626; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin:0; background:var(--bg); color:var(--text); }
+    header { background:var(--dark); color:#fff; padding:16px 24px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; position:sticky; top:0; z-index:10; }
+    .brand { font-size:19px; font-weight:700; }
+    .contacts { color:#d1d5db; font-size:13px; }
+    main { max-width:1120px; margin:24px auto; padding:0 16px 40px; }
+    .card { background:var(--card); border-radius:10px; padding:20px 22px; box-shadow:0 2px 8px rgba(0,0,0,.06); margin-bottom:18px; }
+    .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .tab-btn { background:#fff; color:#374151; border:1px solid var(--border); padding:8px 14px; border-radius:8px; cursor:pointer; }
+    .tab-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
+    input, select, button { padding:9px 12px; border-radius:6px; border:1px solid var(--border); font-size:14px; }
+    button { background:var(--primary); color:#fff; border:none; cursor:pointer; font-weight:500; }
+    button.secondary { background:#e5e7eb; color:#111827; }
+    button.danger { background:#fee2e2; color:#b91c1c; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:14px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid #e5e7eb; }
+    th { background:#f9fafb; }
+    .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#dbeafe; color:#1e40af; }
+    .pill.green { background:#d1fae5; color:#065f46; }
+    .muted { color:var(--muted); font-size:13px; }
+    .hidden { display:none; }
+    .ok { color:var(--ok); font-weight:500; }
+    .err { color:var(--err); font-weight:500; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">ПРАГМАТА — Автозапчасти</div>
+      <div class="contacts">+375 29 294-94-94 · POCHTA@PRAGMATA.BY</div>
+    </div>
+    <div class="row" style="margin-top:0;">
+      <select id="accountTier" onchange="loadCatalog(); renderCart();">
+        <option value="standard">Standard</option>
+        <option value="special">Special</option>
+      </select>
+      <button onclick="switchTab('cart')">Корзина (<span id="cartCount">0</span>)</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-catalog" onclick="switchTab('catalog')">Каталог</button>
+      <button class="tab-btn" id="tab-garage" onclick="switchTab('garage')">Гараж</button>
+      <button class="tab-btn" id="tab-cart" onclick="switchTab('cart')">Корзина</button>
+      <button class="tab-btn" id="tab-orders" onclick="switchTab('orders')">Заказы и 1С</button>
+      <button class="tab-btn" id="tab-tools" onclick="switchTab('tools')">Карта и наценка</button>
+    </div>
+
+    <section id="section-catalog" class="card">
+      <h2>Каталог автозапчастей</h2>
+      <div class="row">
+        <input id="searchInput" type="text" placeholder="Артикул, бренд, название" style="flex:1;" oninput="loadCatalog()">
+        <select id="supplierFilter" onchange="loadCatalog()">
+          <option value="all">Все поставщики</option>
+          <option value="Мотекс">Мотекс</option>
+          <option value="Армтек">Армтек</option>
+        </select>
+        <span id="catalogSource" class="muted"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Артикул</th><th>Наименование</th><th>Бренд</th><th>Поставщик</th><th>Закупка</th><th>Цена</th><th></th></tr>
+          </thead>
+          <tbody id="catalogBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="section-garage" class="card hidden">
+      <h2>Мой гараж</h2>
+      <div class="row">
+        <input id="carBrand" type="text" placeholder="Марка">
+        <input id="carModel" type="text" placeholder="Модель, год">
+        <input id="carVin" type="text" maxlength="17" placeholder="VIN">
+        <button onclick="addCar()">Добавить</button>
+      </div>
+      <div id="garageList" style="margin-top:12px;"></div>
+    </section>
+
+    <section id="section-cart" class="card hidden">
+      <h2>Корзина и оформление заказа</h2>
+      <div id="cartEmpty" class="muted">Корзина пуста.</div>
+      <div id="cartWrap" class="hidden">
+        <table>
+          <thead><tr><th>Артикул</th><th>Товар</th><th>Цена</th><th>Кол-во</th><th>Сумма</th><th></th></tr></thead>
+          <tbody id="cartBody"></tbody>
+        </table>
+        <p><strong>Базовая сумма: <span id="cartTotal">0.00</span> BYN</strong></p>
+        <div class="row">
+          <input id="custName" type="text" placeholder="Имя / Компания">
+          <input id="custPhone" type="tel" placeholder="+375 29 ...">
+          <input id="custEmail" type="email" placeholder="email@example.by">
+          <input id="custCard" type="text" maxlength="13" placeholder="Карта (13 цифр)">
+          <button onclick="submitOrder()">Отправить заказ на сервер</button>
+        </div>
+        <div id="orderResult" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <section id="section-orders" class="card hidden">
+      <div class="row" style="justify-content:space-between; margin-top:0;">
+        <h2 style="margin:0;">Заказы на сервере (1С)</h2>
+        <div class="row" style="margin-top:0;">
+          <a href="/api/export/1c" target="_blank"><button class="secondary">JSON 1С</button></a>
+          <a href="/api/export/1c?format=xml" target="_blank"><button class="secondary">XML 1С</button></a>
+        </div>
+      </div>
+      <div id="ordersList" style="margin-top:12px;"></div>
+    </section>
+
+    <section id="section-tools" class="grid-2 hidden">
+      <div class="card" style="margin-bottom:0;">
+        <h3>Проверка дисконтной карты</h3>
+        <div class="row">
+          <input id="cardInput" type="text" maxlength="13" placeholder="0000000000001">
+          <button onclick="checkCard()">Проверить</button>
+        </div>
+        <div id="cardResult" style="margin-top:10px;"></div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <h3>Калькулятор цены</h3>
+        <div class="row">
+          <input id="costInput" type="number" step="0.01" value="100">
+          <select id="tierCalc"><option value="standard">Standard</option><option value="special">Special</option></select>
+          <button onclick="calcPrice()">Рассчитать</button>
+        </div>
+        <div id="priceResult" style="margin-top:10px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let catalogItems = [];
+    let cart = JSON.parse(localStorage.getItem('pragmata_cart') || '[]');
+    let garage = JSON.parse(localStorage.getItem('pragmata_garage') || '[]');
+
+    function switchTab(tab) {
+      ['catalog','garage','cart','orders','tools'].forEach(t => {
+        document.getElementById('section-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'orders') loadOrders();
+    }
+
+    async function loadCatalog() {
+      const q = encodeURIComponent(document.getElementById('searchInput').value.trim());
+      const supplier = encodeURIComponent(document.getElementById('supplierFilter').value);
+      const tier = encodeURIComponent(document.getElementById('accountTier').value);
+      let data;
+      try {
+        const res = await fetch(`/api/catalog?q=${q}&supplier=${supplier}&tier=${tier}`);
+        if (!res.ok) throw new Error('no api');
+        data = await res.json();
+      } catch {
+        const tierVal = document.getElementById('accountTier').value;
+        const qVal = document.getElementById('searchInput').value.trim().toLowerCase();
+        const supVal = document.getElementById('supplierFilter').value;
+        const items = PRAGMATA_FALLBACK_CATALOG.filter(p =>
+          (supVal === 'all' || p.supplier === supVal) &&
+          (!qVal || p.sku.toLowerCase().includes(qVal) || p.name.toLowerCase().includes(qVal) || p.brand.toLowerCase().includes(qVal))
+        ).map(p => ({ ...p, price: pragmataCalcPrice(p.cost, tierVal) }));
+        data = { items, source: 'standalone-html' };
+      }
+      catalogItems = data.items || [];
+      document.getElementById('catalogSource').textContent = `Источник: ${data.source}`;
+      document.getElementById('catalogBody').innerHTML = catalogItems.map(p => `
+        <tr>
+          <td><strong>${p.sku}</strong></td>
+          <td>${p.name}</td>
+          <td>${p.brand}</td>
+          <td><span class="pill">${p.supplier}</span> ${p.days}</td>
+          <td class="muted">${Number(p.cost).toFixed(2)} BYN</td>
+          <td><strong>${Number(p.price).toFixed(2)} BYN</strong></td>
+          <td><button onclick="addToCart('${p.sku}')">В корзину</button></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="muted">Нет позиций</td></tr>';
+    }
+
+    function addToCart(sku) {
+      const p = catalogItems.find(x => x.sku === sku);
+      if (!p) return;
+      const ex = cart.find(x => x.sku === sku);
+      if (ex) ex.qty += 1;
+      else cart.push({ sku: p.sku, name: p.name, price: p.price, qty: 1 });
+      saveCart();
+    }
+
+    function saveCart() {
+      localStorage.setItem('pragmata_cart', JSON.stringify(cart));
+      renderCart();
+    }
+
+    function renderCart() {
+      document.getElementById('cartCount').textContent = cart.reduce((s, i) => s + i.qty, 0);
+      const empty = cart.length === 0;
+      document.getElementById('cartEmpty').classList.toggle('hidden', !empty);
+      document.getElementById('cartWrap').classList.toggle('hidden', empty);
+      if (empty) return;
+      let total = 0;
+      document.getElementById('cartBody').innerHTML = cart.map((i, idx) => {
+        const sum = i.price * i.qty;
+        total += sum;
+        return `<tr>
+          <td>${i.sku}</td><td>${i.name}</td><td>${Number(i.price).toFixed(2)}</td>
+          <td>${i.qty}</td><td>${sum.toFixed(2)}</td>
+          <td><button class="danger" onclick="cart.splice(${idx},1); saveCart();">✕</button></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('cartTotal').textContent = total.toFixed(2);
+    }
+
+    async function submitOrder() {
+      const payload = {
+        accountTier: document.getElementById('accountTier').value,
+        loyaltyCard: document.getElementById('custCard').value.trim(),
+        items: cart,
+        customer: {
+          name: document.getElementById('custName').value.trim(),
+          phone: document.getElementById('custPhone').value.trim(),
+          email: document.getElementById('custEmail').value.trim()
+        }
+      };
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      const el = document.getElementById('orderResult');
+      if (!res.ok) { el.className = 'err'; el.textContent = data.error || 'Ошибка'; return; }
+      el.className = 'ok';
+      el.textContent = `Заказ ${data.order.id} сохранён на сервере (${data.order.baseTotal.toFixed(2)} BYN).`;
+      cart = [];
+      saveCart();
+    }
+
+    async function loadOrders() {
+      const res = await fetch('/api/orders');
+      const data = await res.json();
+      const orders = data.orders || [];
+      document.getElementById('ordersList').innerHTML = orders.map(o => `
+        <div style="border:1px solid #e5e7eb; border-radius:8px; padding:12px; margin-bottom:10px;">
+          <strong>${o.id}</strong> · <span class="pill green">${Number(o.baseTotal).toFixed(2)} BYN</span>
+          <div class="muted">${o.customer?.name || 'Клиент'} · ${o.accountTier} ${o.loyaltyInfo ? `· Карта ${o.loyaltyInfo.cardNumber} (${o.loyaltyInfo.discountPercent}%)` : ''}</div>
+        </div>
+      `).join('') || '<p class="muted">Заказов пока нет.</p>';
+    }
+
+    function addCar() {
+      const brand = document.getElementById('carBrand').value.trim();
+      const model = document.getElementById('carModel').value.trim();
+      const vin = document.getElementById('carVin').value.trim().toUpperCase();
+      if (!brand || !model) return;
+      garage.push({ brand, model, vin });
+      localStorage.setItem('pragmata_garage', JSON.stringify(garage));
+      renderGarage();
+    }
+
+    function renderGarage() {
+      document.getElementById('garageList').innerHTML = garage.map((c, i) => `
+        <div class="row" style="justify-content:space-between; border:1px solid #e5e7eb; padding:8px 12px; border-radius:6px;">
+          <span><strong>${c.brand} ${c.model}</strong> ${c.vin ? `(${c.vin})` : ''}</span>
+          <button class="danger" onclick="garage.splice(${i},1); localStorage.setItem('pragmata_garage', JSON.stringify(garage)); renderGarage();">Удалить</button>
+        </div>
+      `).join('') || '<p class="muted">Пусто</p>';
+    }
+
+    async function checkCard() {
+      const res = await fetch('/api/loyalty/check', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardNumber: document.getElementById('cardInput').value.trim() })
+      });
+      const d = await res.json();
+      const el = document.getElementById('cardResult');
+      el.className = d.valid ? 'ok' : 'err';
+      el.textContent = d.valid ? d.note : d.message;
+    }
+
+    async function calcPrice() {
+      const res = await fetch('/api/pricing/calculate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          costPrice: document.getElementById('costInput').value,
+          tier: document.getElementById('tierCalc').value
+        })
+      });
+      const d = await res.json();
+      const el = document.getElementById('priceResult');
+      el.className = 'ok';
+      el.textContent = `Цена: ${Number(d.price).toFixed(2)} ${d.currency}`;
+    }
+
+    loadCatalog();
+    renderCart();
+    renderGarage();
+  </script>
+
+  <script>
+    // Встроенные модули (перенесены в index.html для автономной работы и резервного режима)
+    const PRAGMATA_MARKUP_TIERS = [
+      { min: 0.01, max: 10, standard: 0.45, special: 0.30 },
+      { min: 10.01, max: 50, standard: 0.35, special: 0.22 },
+      { min: 50.01, max: 150, standard: 0.28, special: 0.18 },
+      { min: 150.01, max: 500, standard: 0.22, special: 0.14 },
+      { min: 500.01, max: Infinity, standard: 0.18, special: 0.10 }
+    ];
+    const PRAGMATA_FALLBACK_CATALOG = [
+      { sku: 'C110', name: 'Фильтр масляный', brand: 'VIC', supplier: 'Мотекс', days: '1 день', cost: 14.50, stock: 12 },
+      { sku: 'P85075', name: 'Колодки тормозные передние', brand: 'Brembo', supplier: 'Армтек', days: '2 дня', cost: 92.00, stock: 6 },
+      { sku: '09.9772.11', name: 'Диск тормозной передний', brand: 'Brembo', supplier: 'Мотекс', days: '1 день', cost: 168.00, stock: 4 },
+      { sku: '5W30-4L', name: 'Масло моторное 5W-30 4L', brand: 'Shell Helix', supplier: 'Армтек', days: 'в наличии', cost: 112.00, stock: 18 },
+      { sku: '6PK1070', name: 'Ремень поликлиновой', brand: 'Gates', supplier: 'Мотекс', days: '1 день', cost: 34.00, stock: 9 },
+      { sku: 'W712/95', name: 'Фильтр масляный VAG', brand: 'MANN', supplier: 'Армтек', days: 'в наличии', cost: 28.40, stock: 24 },
+      { sku: '04E115561H', name: 'Фильтр масляный оригинал', brand: 'VAG', supplier: 'Мотекс', days: '3 дня', cost: 42.10, stock: 5 },
+      { sku: '349001', name: 'Амортизатор задний', brand: 'KYB', supplier: 'Армтек', days: '2 дня', cost: 520.00, stock: 2 }
+    ];
+    function pragmataCalcPrice(cost, tier) {
+      const c = Number(cost);
+      if (Number.isNaN(c) || c <= 0) return 0;
+      const t = PRAGMATA_MARKUP_TIERS.find(x => c >= x.min && c <= x.max) || PRAGMATA_MARKUP_TIERS[PRAGMATA_MARKUP_TIERS.length - 1];
+      const m = tier === 'special' ? t.special : t.standard;
+      return Math.round(c * (1 + m) * 100) / 100;
+    }
+    function pragmataCheckCard(card) {
+      const clean = String(card || '').trim();
+      if (!/^\d{13}$/.test(clean)) return { valid: false, message: 'Номер карты должен содержать ровно 13 цифр.' };
+      const num = BigInt(clean);
+      const pct = (num >= 1n && num <= 100n) ? 3 : 1;
+      return { valid: true, cardNumber: clean, discountPercent: pct, note: `Информационная скидка ${pct}% (применяется на кассе при предъявлении карты).` };
+    }
+  </script>
+
+</body>
+</html>
